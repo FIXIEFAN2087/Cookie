@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Смешариктер</title>
+<title>Аркадий Паровозов көмекке қарай жүр!</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 20% -10%,#2a1e5c 0%,#16123a 55%,#0e0b26 100%);font-family:'Segoe UI',Roboto,system-ui,sans-serif;color:#fff;display:flex;justify-content:center}
@@ -20,10 +20,10 @@ video{width:100%;height:100%;display:block;background:#000}
 .series-title{width:100%;color:#cfc6ff;font-size:14px;font-weight:700;letter-spacing:.5px}
 .ep{border:0;border-radius:14px;padding:13px 18px;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;color:#3a2b10;background:#ffd54a;box-shadow:0 3px 0 #c9a52e;transition:transform .05s}
 .ep:active{transform:translateY(2px);box-shadow:0 1px 0 #c9a52e}
-.ep.active{background:#2fa56b;color:#fff;box-shadow:0 3px 0 #1c6b45}
+.ep.active{background:#ff7043;color:#fff;box-shadow:0 3px 0 #b23f1f}
 .own-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
 .own-controls .btn{border:0;border-radius:14px;font-family:inherit;font-weight:700;font-size:15px;padding:12px 16px;cursor:pointer;color:#3a2b10;background:#ffd54a;box-shadow:0 3px 0 #c9a52e}
-.own-controls .btn.primary{background:#2fa56b;color:#fff;box-shadow:0 3px 0 #1c6b45}
+.own-controls .btn.primary{background:#ff7043;color:#fff;box-shadow:0 3px 0 #b23f1f}
 .hint{margin-top:10px;color:#8f84c9;font-size:13px;text-align:center}
 
 .spinner{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(11,11,32,.72);z-index:6}
@@ -40,7 +40,7 @@ body.embedded .series{margin-top:8px}
 </head>
 <body>
 <div class="wrap">
-  <header><div class="logo"> </div><h1>Смешариктер</h1></header>
+  <header><div class="logo"> </div><h1>Аркадий Паровозов көмекке қарай жүр!</h1></header>
   <div class="screen">
     <video id="video" playsinline preload="metadata"></video>
     <div class="overlay" id="overlay">
@@ -173,7 +173,7 @@ video.addEventListener('ended',()=>{ if(idx<СЕРИИ.length-1){ шаг(1); } e
 video.addEventListener('error',()=>{
   if(idx<0)return;
   overlay.style.display='flex';
-  ovText.innerHTML='Не нашёл файл «'+СЕРИИ[idx].файл+'» 😿<br>Положи его рядом с этой страницей';
+  ovText.innerHTML='Не нашёл файл «'+СЕРИИ[idx].файл+'» 😿<br>Похоже, она еще не вышла.';
   bigPlay.style.display='none';
   showSpinner(false);
   report(true);
