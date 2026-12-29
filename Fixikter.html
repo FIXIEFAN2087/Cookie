@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 20% -10%,#2a1e5c 0%,#16123a 55%,#0e0b26 100%);font-family:'Segoe UI',Roboto,system-ui,sans-serif;color:#fff;display:flex;justify-content:center}
+.wrap{width:100%;max-width:860px;padding:16px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.logo{font-size:42px}
+h1{margin:0;color:#ffd54a;font-size:clamp(22px,4.5vw,32px);text-shadow:0 2px 0 #7a4a00}
+.screen{position:relative;aspect-ratio:16/9;background:#0b0b20;border-radius:14px;overflow:hidden;border:3px solid #2a1e5c}
+video{width:100%;height:100%;display:block;background:#000}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0b0b20;color:#cfc6ff;font-weight:700;text-align:center;padding:12px;font-size:17px}
+.ov-emoji{font-size:52px}
+.big-play{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:70px;color:#ffd54a;cursor:pointer;text-shadow:0 0 26px #ffd54a88;user-select:none}
+.series{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.series-title{width:100%;color:#cfc6ff;font-size:14px;font-weight:700;letter-spacing:.5px}
+.ep{border:0;border-radius:14px;padding:13px 18px;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;color:#3a2b10;background:#ffd54a;box-shadow:0 3px 0 #c9a52e;transition:transform .05s}
+.ep:active{transform:translateY(2px);box-shadow:0 1px 0 #c9a52e}
+.ep.active{background:#ff7043;color:#fff;box-shadow:0 3px 0 #b23f1f}
+.own-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.own-controls .btn{border:0;border-radius:14px;font-family:inherit;font-weight:700;font-size:15px;padding:12px 16px;cursor:pointer;color:#3a2b10;background:#ffd54a;box-shadow:0 3px 0 #c9a52e}
+.own-controls .btn.primary{background:#ff7043;color:#fff;box-shadow:0 3px 0 #b23f1f}
+.hint{margin-top:10px;color:#8f84c9;font-size:13px;text-align:center}
+
+.spinner{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(11,11,32,.72);z-index:6}
+.spinner.show{display:flex}
+.spin{width:58px;height:58px;border-radius:50%;border:6px solid rgba(255,255,255,.15);border-top-color:#ffd54a;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sp-text{color:#cfc6ff;font-weight:700;font-size:15px}
+@media (prefers-reduced-motion: reduce){.spin{animation-duration:2.6s}}
+
+body.embedded .wrap{padding:10px}
+body.embedded header{display:none}
+body.embedded .series{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="logo"> </div><h1 id="page-title"></h1></header>
+  <div class="screen">
+    <video id="video" playsinline preload="metadata"></video>
+    <div class="overlay" id="overlay">
+      <div class="ov-emoji">🍿</div>
+      <div id="ovText">Выбери серию ниже 👇</div>
+    </div>
+    <div class="big-play" id="bigPlay">▶</div>
+  <div class="spinner" id="spinner"><div class="spin"></div><div class="sp-text" id="spText">Загружаю…</div></div>
+
+  </div>
+  <div class="series" id="series"><div class="series-title">СЕРИИ:</div></div>
+  <div class="own-controls" id="ownControls">
+    <button class="btn primary" id="cPlay">▶ Пуск / пауза</button>
+    <button class="btn" id="cBack">↩ Назад 10 с</button>
+    <button class="btn" id="cFwd">↪ Вперёд 10 с</button>
+    <button class="btn" id="cRestart">⟳ Сначала</button>
+    <button class="btn" id="cMute">🔇 Звук</button>
+    <button class="btn" id="cFull">⛶ Весь экран</button>
+  </div>
+  <div class="hint">Нажми на серию — мультик начнётся сразу</div>
+</div>
+
+<script>
+// Название мультсериала — меняется только здесь
+const НАЗВАНИЕ="Фиксиктер";
+
+// Авто-подтягивание названия: заголовок на странице + заголовок вкладки
+document.title = НАЗВАНИЕ;
+document.getElementById('page-title').textContent = НАЗВАНИЕ;
+
+// ============================================================
+//  СЕРИИ — новая серия добавляется ОДНОЙ строкой:
+//  { серия:"Название серии", файл:"имя_файла.mp4" },
+// ============================================================
+const СЕРИИ=[
+  { серия:"ФиксиӘндер - Ал фиксик деген кім екен?", файл:"VID_20261229_130223_067.mp4" }
+];
+
+const $=id=>document.getElementById(id);
+const video=$('video'), overlay=$('overlay'), ovText=$('ovText'), bigPlay=$('bigPlay'), seriesBox=$('series');
+const embedded=window.parent!==window;
+if(embedded){ document.body.classList.add('embedded'); $('ownControls').style.display='none'; }
+
+const spinner=$('spinner'), spText=$('spText');
+function showSpinner(v){ spinner.classList.toggle('show', v); }
+video.addEventListener('waiting',()=>showSpinner(true));
+video.addEventListener('playing',()=>showSpinner(false));
+video.addEventListener('canplay',()=>showSpinner(false));
+video.addEventListener('seeking',()=>{ if(idx>=0 && !video.ended) showSpinner(true); });
+video.addEventListener('seeked',()=>showSpinner(false));
+
+let idx=-1, lastSend=0;
+
+function report(force){
+  if(!embedded)return;
+  const now=Date.now();
+  if(!force && now-lastSend<400)return;
+  lastSend=now;
+  parent.postMessage({type:'state', title:НАЗВАНИЕ,
+    episode:idx>=0?СЕРИИ[idx].серия:'', selected:idx>=0,
+    playing:!video.paused && !video.ended && video.readyState>=2,
+    time:video.currentTime||0,
+    dur:isFinite(video.duration)?video.duration:0},'*');
+}
+
+function markActive(){
+  const btns=seriesBox.querySelectorAll('.ep');
+  btns.forEach((b,i)=>b.classList.toggle('active',i===idx));
+}
+
+function выбрать(i){
+  if(idx===i && video.currentSrc){ togglePlay(); return; }
+  idx=i;
+  video.src=СЕРИИ[i].файл;
+  overlay.style.display='none'; bigPlay.style.display='none'; showSpinner(true);
+  ovText.textContent='Загружаю…';
+  video.play().catch(()=>{ bigPlay.style.display='flex'; });
+  markActive(); report(true);
+}
+
+function togglePlay(){
+  if(idx<0){ if(СЕРИИ.length>0) выбрать(0); return; }
+  if(video.paused){ video.play().catch(()=>{}); } else { video.pause(); }
+}
+
+function шаг(d){ const n=idx+d; if(n>=0 && n<СЕРИИ.length) выбрать(n); }
+
+// Рисуем список серий
+СЕРИИ.forEach((s,i)=>{
+  const b=document.createElement('button');
+  b.className='ep';
+  b.textContent=(i+1)+'. '+s.серия;
+  b.onclick=()=>выбрать(i);
+  seriesBox.appendChild(b);
+});
+
+// Кнопки для отдельного открытия страницы
+function действие(cmd){
+  switch(cmd){
+    case 'toggle': togglePlay(); break;
+    case 'back10': if(isFinite(video.duration))video.currentTime=Math.max(0,video.currentTime-10); break;
+    case 'fwd10': if(isFinite(video.duration))video.currentTime=Math.min(video.duration,video.currentTime+10); break;
+    case 'restart': video.currentTime=0; break;
+    case 'quieter': video.volume=Math.max(0,video.volume-0.15); video.muted=false; break;
+    case 'louder': video.volume=Math.min(1,video.volume+0.15); video.muted=false; break;
+    case 'mute': video.muted=!video.muted; break;
+    case 'prev': шаг(-1); break;
+    case 'next': шаг(1); break;
+  }
+  report(true);
+}
+$('cPlay').onclick=()=>действие('toggle');
+$('cBack').onclick=()=>действие('back10');
+$('cFwd').onclick=()=>действие('fwd10');
+$('cRestart').onclick=()=>действие('restart');
+$('cMute').onclick=()=>действие('mute');
+$('cFull').onclick=()=>{ if(document.fullscreenElement){document.exitFullscreen();} else if(video.requestFullscreen){video.requestFullscreen();} };
+
+bigPlay.onclick=togglePlay;
+
+// Команды с пульта
+window.addEventListener('message',e=>{
+  const d=e.data||{};
+  if(d.type!=='cmd')return;
+  if(d.cmd==='seek'){ video.currentTime=+d.value; report(true); return; }
+  действие(d.cmd);
+});
+
+// Состояние видео
+video.addEventListener('play',()=>{ overlay.style.display='none'; bigPlay.style.display='none'; report(true); });
+video.addEventListener('pause',()=>{ if(idx>=0){ bigPlay.style.display='flex'; } report(true); });
+video.addEventListener('timeupdate',()=>report(false));
+video.addEventListener('loadedmetadata',()=>report(true));
+video.addEventListener('ended',()=>{ if(idx<СЕРИИ.length-1){ шаг(1); } else { report(true); } });
+video.addEventListener('error',()=>{
+  if(idx<0)return;
+  overlay.style.display='flex';
+  ovText.innerHTML='Не нашёл файл «'+СЕРИИ[idx].файл+'» 😿<br>Похоже, она еще не вышла.';
+  bigPlay.style.display='none';
+  showSpinner(false);
+  report(true);
+});
+
+report(true);
+</script>
+</body>
+</html>
