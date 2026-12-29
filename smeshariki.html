@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Аркадий Паровозов көмекке қарай жүр!</title>
+<title></title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 20% -10%,#2a1e5c 0%,#16123a 55%,#0e0b26 100%);font-family:'Segoe UI',Roboto,system-ui,sans-serif;color:#fff;display:flex;justify-content:center}
@@ -40,7 +40,7 @@ body.embedded .series{margin-top:8px}
 </head>
 <body>
 <div class="wrap">
-  <header><div class="logo"> </div><h1>Аркадий Паровозов көмекке қарай жүр!</h1></header>
+  <header><div class="logo">📺</div><h1 id="page-title"></h1></header>
   <div class="screen">
     <video id="video" playsinline preload="metadata"></video>
     <div class="overlay" id="overlay">
@@ -64,8 +64,13 @@ body.embedded .series{margin-top:8px}
 </div>
 
 <script>
-// Название мультсериала
+// Название мультсериала — меняется только здесь
 const НАЗВАНИЕ="Смешариктер";
+
+// Авто-подтягивание названия: заголовок на странице + заголовок вкладки
+document.title = НАЗВАНИЕ;
+document.getElementById('page-title').textContent = НАЗВАНИЕ;
+
 // ============================================================
 //  СЕРИИ — новая серия добавляется ОДНОЙ строкой:
 //  { серия:"Название серии", файл:"имя_файла.mp4" },
