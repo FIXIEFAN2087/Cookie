@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title></title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 20% -10%,#2a1e5c 0%,#16123a 55%,#0e0b26 100%);font-family:'Segoe UI',Roboto,system-ui,sans-serif;color:#fff;display:flex;justify-content:center}
+.wrap{width:100%;max-width:860px;padding:16px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.logo{font-size:42px}
+h1{margin:0;color:#ffd54a;font-size:clamp(22px,4.5vw,32px);text-shadow:0 2px 0 #7a4a00}
+.screen{position:relative;aspect-ratio:16/9;background:#0b0b20;border-radius:14px;overflow:hidden;border:3px solid #2a1e5c}
+video{width:100%;height:100%;display:block;background:#000}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0b0b20;color:#cfc6ff;font-weight:700;text-align:center;padding:12px;font-size:17px}
+.ov-emoji{font-size:52px}
+.big-play{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:70px;color:#ffd54a;cursor:pointer;text-shadow:0 0 26px #ffd54a88;user-select:none}
+.series{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.series-title{width:100%;color:#cfc6ff;font-size:14px;font-weight:700;letter-spacing:.5px}
+.ep{border:0;border-radius:14px;padding:13px 18px;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;color:#3a2b10;background:#ffd54a;box-shadow:0 3px 0 #c9a52e;transition:transform .05s}
+.ep:active{transform:translateY(2px);box-shadow:0 1px 0 #c9a52e}
+.ep.active{background:#ff7043;color:#fff;box-shadow:0 3px 0 #b23f1f}
+.own-controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.own-controls .btn{border:0;border-radius:14px;font-family:inherit;font-weight:700;font-size:15px;padding:12px 16px;cursor:pointer;color:#3a2b10;background:#ffd54a;box-shadow:0 3px 0 #c9a52e}
+.own-controls .btn.primary{background:#ff7043;color:#fff;box-shadow:0 3px 0 #b23f1f}
+.hint{margin-top:10px;color:#8f84c9;font-size:13px;text-align:center}
+
+.spinner{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:rgba(11,11,32,.72);z-index:6}
+.spinner.show{display:flex}
+.spin{width:58px;height:58px;border-radius:50%;border:6px solid rgba(255,255,255,.15);border-top-color:#ffd54a;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sp-text{color:#cfc6ff;font-weight:700;font-size:15px}
+@media (prefers-reduced-motion: reduce){.spin{animation-duration:2.6s}}
+
+body.embedded .wrap{padding:10px}
+body.embedded header{display:none}
+body.embedded .series{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="logo"> </div><h1 id="page-title"></h1></header>
+  <div class="screen">
+    <video id="video" playsinline preload="metadata"></video>
+    <div class="overlay" id="overlay">
+      <div class="ov-emoji">🍿</div>
+      <div id="ovText">Выбери серию ниже 👇</div>
+    </div>
+    <div class="big-play" id="bigPlay">▶</div>
+  <div class="spinner" id="spinner"><div class="spin"></div><div class="sp-text" id="spText">Загружаю…</div></div>
+
+  </div>
+  <div class="series" id="series"><div class="series-title">СЕРИИ:</div></div>
+  <div class="own-controls" id="ownControls">
+    <button class="btn primary" id="cPlay">▶ Пуск / пауза</button>
+    <button class="btn" id="cBack">↩ Назад 10 с</button>
+    <button class="btn" id="cFwd">↪ Вперёд 10 с</button>
+    <button class="btn" id="cRestart">⟳ Сначала</button>
+    <button class="btn" id="cMute">🔇 Звук</button>
+    <button class="btn" id="cFull">⛶ Весь экран</button>
+  </div>
+  <div class="hint">Нажми на серию — мультик начнётся сразу</div>
+</div>
+
+<script>
+// Название мультсериала — меняется только здесь
+const НАЗВАНИЕ="Смешарики";
+
+// Авто-подтягивание названия: заголовок на странице + заголовок вкладки
+document.title = НАЗВАНИЕ;
+document.getElementById('page-title').textContent = НАЗВАНИЕ;
+
+// ============================================================
+//  СЕРИИ — новая серия добавляется ОДНОЙ строкой:
+//  { серия:"Название серии", файл:"имя_файла.mp4" },
+// ============================================================
+const СЕРИИ=[
+  { серия:"Скамейка", файл:"kiko001.mp4" },
+  { серия:"Принц для Нюши", файл:"kiko002.mp4" },
+  { серия:"Фанерное солнце", файл:"kiko003.mp4" },
+  { серия:"Куда уходит Старый год?", файл:"kiko004.mp4" },
+  { серия:"Энергия храпа", файл:"kiko005.mp4" },
+  { серия:"Железная няня", файл:"kiko006.mp4" },
+  { серия:"Подарок судьбы", файл:"kiko007.mp4" },
+  { серия:"Кто первый?", файл:"kiko008.mp4" },
+  { серия:"Некультурный", файл:"kiko009.mp4" },
+  { серия:"Забытая история", файл:"kiko010.mp4" },
+  { серия:"Рояль", файл:"kiko011.mp4" },
+  { серия:"Как собрать друзей по-быстрому", файл:"kiko012.mp4" },
+  { серия:"Телеграф", файл:"kiko013.mp4" },
+  { серия:"Коллекция", файл:"kiko014.mp4" },
+  { серия:"Лили", файл:"kiko015.mp4" },
+  { серия:"Биография зонтика", файл:"kiko016.mp4" },
+  { серия:"Ля", файл:"kiko017.mp4" },
+  { серия:"Путь в приличное общество", файл:"kiko018.mp4" },
+  { серия:"День рождения Нюши", файл:"kiko019.mp4" },
+  { серия:"Гольф", файл:"kiko020.mp4" },
+  { серия:"Полёты во сне и наяву", файл:"kiko021.mp4" },
+  { серия:"Событие века", файл:"kiko022.mp4" },
+  { серия:"Как стать звездой", файл:"kiko023.mp4" },
+  { серия:"Новые зубы Кроша", файл:"kiko024.mp4" },
+  { серия:"Балласт", файл:"kiko025.mp4" },
+  { серия:"Рецепт хорошего отдыха", файл:"kiko026.mp4" },
+  { серия:"Водные процедуры", файл:"kiko027.mp4" },
+  { серия:"Красота", файл:"kiko028.mp4" },
+  { серия:"Последняя радуга", файл:"kiko029.mp4" },
+  { серия:"Большие гонки", файл:"kiko030.mp4" },
+  { серия:"Магнетизм", файл:"kiko031.mp4" },
+  { серия:"Тайное общество", файл:"kiko032.mp4" },
+  { серия:"Что нужно всем", файл:"kiko033.mp4" },
+  { серия:"Торжество разума", файл:"kiko034.mp4" },
+  { серия:"Живые часы", файл:"kiko035.mp4" },
+  { серия:"Это сладкое слово \"мёд\"", файл:"kiko036.mp4" },
+  { серия:"Играй, Гармония!", файл:"kiko037.mp4" },
+  { серия:"Горы и конфеты", файл:"kiko038.mp4" },
+  { серия:"Талисман", файл:"kiko039.mp4" },
+  { серия:"Страшилка для Нюши", файл:"kiko040.mp4" },
+  { серия:"Маленькое большое Море", файл:"kiko041.mp4" },
+  { серия:"Операция Дед мороз", файл:"kiko042.mp4" },
+  { серия:"Думают ли о Вас На звёздах?", файл:"kiko043.mp4" },
+  { серия:"Приятные новости", файл:"kiko044.mp4" },
+  { серия:"Бабочка", файл:"kiko045.mp4" },
+  { серия:"Археология", файл:"kiko046.mp4" },
+  { серия:"Метеорология", файл:"kiko047.mp4" },
+  { серия:"Танцор Диско", файл:"kiko048.mp4" },
+  { серия:"Мыльная опера", файл:"kiko049.mp4" },
+  { серия:"Долгая рыбалка", файл:"kiko050.mp4" },
+  { серия:"Ремонт - дело коллективное", файл:"kiko051.mp4" },
+  { серия:"Обещание", файл:"kiko052.mp4" },
+  { серия:"Педагогическая поэма", файл:"kiko053.mp4" },
+  { серия:"Прощай, Бараш!", файл:"kiko054.mp4" },
+  { серия:"Мисс Вселенная", файл:"kiko055.mp4" },
+  { серия:"-41°С", файл:"kiko056.mp4" },
+  { серия:"Футбол 1-й тайм", файл:"kiko057.mp4" },
+  { серия:"Футбол 2-ой тайм", файл:"kiko058.mp4" },
+  { серия:"ОРЗ", файл:"kiko059.mp4" },
+  { серия:"Снотворец", файл:"kiko060.mp4" },
+  { серия:"В начале было слово", файл:"kiko061.mp4" },
+  { серия:"Ульи Копатыча", файл:"kiko062.mp4" },
+  { серия:"День справедливости", файл:"kiko063.mp4" },
+  { серия:"Кордебалет", файл:"kiko064.mp4" },
+  { серия:"Дар", файл:"kiko065.mp4" },
+  { серия:"Большой куш", файл:"kiko066.mp4" },
+  { серия:"Невоспитанный клон", файл:"kiko067.mp4" },
+  { серия:"Основной инстинкт", файл:"kiko068.mp4" },
+  { серия:"Масленица", файл:"kiko069.mp4" },
+  { серия:"Ежидзе", файл:"kiko070.mp4" },
+  { серия:"Как здорово сочинять стихи", файл:"kiko071.mp4" },
+  { серия:"Ёжик и здоровье", файл:"kiko072.mp4" },
+  { серия:"Биби и его папа", файл:"kiko073.mp4" },
+  { серия:"Моя прелесть", файл:"kiko074.mp4" },
+  { серия:"Двигатель прогресса", файл:"kiko075.mp4" },
+  { серия:"Маскарад", файл:"kiko076.mp4" },
+  { серия:"Бойкот", файл:"kiko077.mp4" },
+  { серия:"Каникулы Биби", файл:"kiko078.mp4" },
+  { серия:"Космическая одиссея. Часть 1", файл:"kiko079.mp4" },
+  { серия:"Космическая одиссея. Часть 2", файл:"kiko080.mp4" },
+  { серия:"Скверная примета", файл:"kiko081.mp4" },
+  { серия:"Личная жизнь", файл:"kiko082.mp4" },
+  { серия:"Роман в письмах", файл:"kiko083.mp4" },
+  { серия:"Плюс снег, минус елка", файл:"kiko084.mp4" },
+  { серия:"Её звали Нюша", файл:"kiko085.mp4" },
+  { серия:"Ежик в Туманности", файл:"kiko086.mp4" },
+  { серия:"Взаперти", файл:"kiko087.mp4" },
+  { серия:"Линии судьбы", файл:"kiko088.mp4" },
+  { серия:"Трюфель", файл:"kiko089.mp4" },
+  { серия:"Реалист", файл:"kiko090.mp4" },
+  { серия:"Аноним", файл:"kiko091.mp4" },
+  { серия:"Куда приводят желания", файл:"kiko092.mp4" },
+  { серия:"Край земли", файл:"kiko093.mp4" },
+  { серия:"Полоса невезения", файл:"kiko094.mp4" },
+  { серия:"Кулинария", файл:"kiko095.mp4" },
+  { серия:"Секрет Гудини", файл:"kiko096.mp4" },
+  { серия:"Комната грусти", файл:"kiko097.mp4" },
+  { серия:"Вестибулярный аппарат", файл:"kiko098.mp4" },
+  { серия:"Герой Плутона", файл:"kiko099.mp4" },
+  { серия:"Смысл жизни", файл:"kiko100.mp4" },
+  { серия:"Настоящие ценности", файл:"kiko101.mp4" },
+  { серия:"Счастьемет", файл:"kiko102.mp4" },
+  { серия:"Лабиринт", файл:"kiko103.mp4" },
+  { серия:"Зачем нужны друзья", файл:"kiko104.mp4" },
+  { серия:"Комната смеха", файл:"kiko105.mp4" },
+  { серия:"Новогодняя почта", файл:"kiko106.mp4" },
+  { серия:"Самооборона без противника", файл:"kiko107.mp4" },
+  { серия:"Самое главное", файл:"kiko108.mp4" },
+  { серия:"Утерянные извинения", файл:"kiko109.mp4" },
+  { серия:"Право на одиночество", файл:"kiko110.mp4" },
+  { серия:"Не может быть", файл:"kiko111.mp4" },
+  { серия:"1 апреля", файл:"kiko112.mp4" },
+  { серия:"Колыбельная для Ежика", файл:"kiko113.mp4" },
+  { серия:"Без никого", файл:"kiko114.mp4" },
+  { серия:"Красный день календаря", файл:"kiko115.mp4" },
+  { серия:"Забыть все", файл:"kiko116.mp4" },
+  { серия:"Игра", файл:"kiko117.mp4" },
+  { серия:"Марафонец", файл:"kiko118.mp4" },
+  { серия:"Наш олимпийский чемпион", файл:"kiko119.mp4" },
+  { серия:"Комментатор", файл:"kiko120.mp4" },
+  { серия:"Добро,зло и девочки", файл:"kiko121.mp4" },
+  { серия:"Конец света", файл:"kiko122.mp4" },
+  { серия:"Вишневый сад", файл:"kiko123.mp4" },
+  { серия:"Комната страха", файл:"kiko124.mp4" },
+  { серия:"Театр", файл:"kiko125.mp4" },
+  { серия:"Эликсир молодости", файл:"kiko126.mp4" },
+  { серия:"Эффект бабушки. Часть 1", файл:"kiko127.mp4" },
+  { серия:"Эффект бабушки. Часть 2", файл:"kiko128.mp4" },
+  { серия:"Эффект бабушки. Часть 3", файл:"kiko129.mp4" },
+  { серия:"Красная книга", файл:"kiko130.mp4" },
+  { серия:"Только горы", файл:"kiko131.mp4" },
+  { серия:"Пылесос", файл:"kiko132.mp4" },
+  { серия:"Сомнамбула", файл:"kiko133.mp4" },
+  { серия:"Запретный плод", файл:"kiko134.mp4" },
+  { серия:"Иди и скажи", файл:"kiko135.mp4" },
+  { серия:"Индийский чай", файл:"kiko136.mp4" },
+  { серия:"Партия будет доиграна", файл:"kiko137.mp4" },
+  { серия:"Диета для Нюши", файл:"kiko138.mp4" },
+  { серия:"Ода для комода", файл:"kiko139.mp4" },
+  { серия:"Чемодан", файл:"kiko140.mp4" },
+  { серия:"Два волшебника", файл:"kiko141.mp4" },
+  { серия:"Бутерброд", файл:"kiko142.mp4" },
+  { серия:"Спасение улетающих (Пин-код) - Часть 1", файл:"kiko143.mp4" },
+  { серия:"Спасение улетающих (Пин-код). Часть 2", файл:"kiko144.mp4" },
+  { серия:"Верь в меня, ёжик", файл:"kiko145.mp4" },
+  { серия:"Картография", файл:"kiko146.mp4" },
+  { серия:"Сладкая жизнь", файл:"kiko147.mp4" },
+  { серия:"Создатель", файл:"kiko148.mp4" },
+  { серия:"Тайна древних сокровищ", файл:"kiko149.mp4" },
+  { серия:"Новогодняя сказка. Часть 1", файл:"kiko150.mp4" },
+  { серия:"Новогодняя сказка.Часть 2", файл:"kiko151.mp4" },
+  { серия:"Руки", файл:"kiko152.mp4" },
+  { серия:"Распорядок", файл:"kiko153.mp4" },
+  { серия:"Неравные условия", файл:"kiko154.mp4" },
+  { серия:"Всё успеть", файл:"kiko155.mp4" },
+  { серия:"Нездоровый рекорд", файл:"kiko156.mp4" },
+  { серия:"Лёд", файл:"kiko157.mp4" },
+  { серия:"Слишком фигурное катание. Часть 1", файл:"kiko158.mp4" },
+  { серия:"Слишком фигурное катание. Часть 2", файл:"kiko159.mp4" },
+  { серия:"Воздух для вдохновения", файл:"kiko160.mp4" },
+  { серия:"Экономия времени", файл:"kiko161.mp4" },
+  { серия:"Смешарики. Бобслей - дело принципа", файл:"kiko162.mp4" },
+  { серия:"Хоккей. Часть 1", файл:"kiko163.mp4" },
+  { серия:"Хоккей. Часть 2", файл:"kiko164.mp4" },
+  { серия:"Тренер", файл:"kiko165.mp4" },
+  { серия:"Музотерапия", файл:"kiko166.mp4" },
+  { серия:"Господин оформитель", файл:"kiko167.mp4" },
+  { серия:"О, благодарная!", файл:"kiko168.mp4" },
+  { серия:"Несколько мелочей на фоне природы", файл:"kiko169.mp4" },
+  { серия:"Эрудит", файл:"kiko170.mp4" },
+  { серия:"Чёрно-белое кино", файл:"kiko171.mp4" },
+  { серия:"Щедрое небо", файл:"kiko172.mp4" },
+  { серия:"Теория относительности", файл:"kiko173.mp4" },
+  { серия:"Туризм", файл:"kiko174.mp4" },
+  { серия:"Кто дёргает за ниточки?", файл:"kiko175.mp4" },
+  { серия:"Солнечный зайчик", файл:"kiko176.mp4" },
+  { серия:"Ты - есть", файл:"kiko177.mp4" },
+  { серия:"Сила воли", файл:"kiko178.mp4" },
+  { серия:"Фаталисты", файл:"kiko179.mp4" },
+  { серия:"Монологи", файл:"kiko180.mp4" },
+  { серия:"Лунный заяц.Часть 1", файл:"kiko181.mp4" },
+  { серия:"Лунный заяц.Часть 2", файл:"kiko182.mp4" },
+  { серия:"Что принесёт ветер", файл:"kiko183.mp4" },
+  { серия:"Психолог", файл:"kiko184.mp4" },
+  { серия:"Медиум", файл:"kiko185.mp4" },
+  { серия:"Парное макраме", файл:"kiko186.mp4" },
+  { серия:"Библиотека", файл:"kiko187.mp4" },
+  { серия:"Реветь так реветь", файл:"kiko188.mp4" },
+  { серия:"Няньки", файл:"kiko189.mp4" },
+  { серия:"Инкогнито", файл:"kiko190.mp4" },
+  { серия:"Проверка (квантограббер).Часть 1", файл:"kiko191.mp4" },
+  { серия:"Проверка (квантограббер).Часть 2", файл:"kiko192.mp4" },
+  { серия:"Место в истории (Аллея)", файл:"kiko193.mp4" },
+  { серия:"Жмурки и ангелы", файл:"kiko194.mp4" },
+  { серия:"Чужие голоса", файл:"kiko195.mp4" },
+  { серия:"Проект Африка", файл:"kiko196.mp4" },
+  { серия:"Холодная война", файл:"kiko197.mp4" },
+  { серия:"Невидимка", файл:"kiko198.mp4" },
+  { серия:"Близко к сердцу", файл:"kiko199.mp4" },
+  { серия:"Профилактика", файл:"kiko200.mp4" },
+  { серия:"На память", файл:"kiko201.mp4" },
+  { серия:"Самая длинная ночь", файл:"kiko202.mp4" },
+  { серия:"Австралия", файл:"kiko203.mp4" },
+  { серия:"Хрум", файл:"kiko204.mp4" },
+  { серия:"С новым хрумом. Часть 1", файл:"kiko205.mp4" },
+  { серия:"С Новым Хрумом. Часть 2", файл:"kiko206.mp4" },
+  { серия:"Чистый спорт", файл:"kiko207.mp4" },
+  { серия:"Шахматы", файл:"kiko208.mp4" },
+  { серия:"Парашют", файл:"kiko209.mp4" },
+  { серия:"Сувенир", файл:"kiko210.mp4" },
+  { серия:"Рецепт счастья", файл:"kiko211.mp4" },
+  { серия:"Молочное пари", файл:"kiko212.mp4" },
+  { серия:"Завтрак из шести букв", файл:"kiko213.mp4" },
+  { серия:"Как это было?", файл:"kiko214.mp4" }
+];
+
+const $=id=>document.getElementById(id);
+const video=$('video'), overlay=$('overlay'), ovText=$('ovText'), bigPlay=$('bigPlay'), seriesBox=$('series');
+const embedded=window.parent!==window;
+if(embedded){ document.body.classList.add('embedded'); $('ownControls').style.display='none'; }
+
+const spinner=$('spinner'), spText=$('spText');
+function showSpinner(v){ spinner.classList.toggle('show', v); }
+video.addEventListener('waiting',()=>showSpinner(true));
+video.addEventListener('playing',()=>showSpinner(false));
+video.addEventListener('canplay',()=>showSpinner(false));
+video.addEventListener('seeking',()=>{ if(idx>=0 && !video.ended) showSpinner(true); });
+video.addEventListener('seeked',()=>showSpinner(false));
+
+let idx=-1, lastSend=0;
+
+function report(force){
+  if(!embedded)return;
+  const now=Date.now();
+  if(!force && now-lastSend<400)return;
+  lastSend=now;
+  parent.postMessage({type:'state', title:НАЗВАНИЕ,
+    episode:idx>=0?СЕРИИ[idx].серия:'', selected:idx>=0,
+    playing:!video.paused && !video.ended && video.readyState>=2,
+    time:video.currentTime||0,
+    dur:isFinite(video.duration)?video.duration:0},'*');
+}
+
+function markActive(){
+  const btns=seriesBox.querySelectorAll('.ep');
+  btns.forEach((b,i)=>b.classList.toggle('active',i===idx));
+}
+
+function выбрать(i){
+  if(idx===i && video.currentSrc){ togglePlay(); return; }
+  idx=i;
+  video.src=СЕРИИ[i].файл;
+  overlay.style.display='none'; bigPlay.style.display='none'; showSpinner(true);
+  ovText.textContent='Загружаю…';
+  video.play().catch(()=>{ bigPlay.style.display='flex'; });
+  markActive(); report(true);
+}
+
+function togglePlay(){
+  if(idx<0){ if(СЕРИИ.length>0) выбрать(0); return; }
+  if(video.paused){ video.play().catch(()=>{}); } else { video.pause(); }
+}
+
+function шаг(d){ const n=idx+d; if(n>=0 && n<СЕРИИ.length) выбрать(n); }
+
+// Рисуем список серий
+СЕРИИ.forEach((s,i)=>{
+  const b=document.createElement('button');
+  b.className='ep';
+  b.textContent=(i+1)+'. '+s.серия;
+  b.onclick=()=>выбрать(i);
+  seriesBox.appendChild(b);
+});
+
+// Кнопки для отдельного открытия страницы
+function действие(cmd){
+  switch(cmd){
+    case 'toggle': togglePlay(); break;
+    case 'back10': if(isFinite(video.duration))video.currentTime=Math.max(0,video.currentTime-10); break;
+    case 'fwd10': if(isFinite(video.duration))video.currentTime=Math.min(video.duration,video.currentTime+10); break;
+    case 'restart': video.currentTime=0; break;
+    case 'quieter': video.volume=Math.max(0,video.volume-0.15); video.muted=false; break;
+    case 'louder': video.volume=Math.min(1,video.volume+0.15); video.muted=false; break;
+    case 'mute': video.muted=!video.muted; break;
+    case 'prev': шаг(-1); break;
+    case 'next': шаг(1); break;
+  }
+  report(true);
+}
+$('cPlay').onclick=()=>действие('toggle');
+$('cBack').onclick=()=>действие('back10');
+$('cFwd').onclick=()=>действие('fwd10');
+$('cRestart').onclick=()=>действие('restart');
+$('cMute').onclick=()=>действие('mute');
+$('cFull').onclick=()=>{ if(document.fullscreenElement){document.exitFullscreen();} else if(video.requestFullscreen){video.requestFullscreen();} };
+
+bigPlay.onclick=togglePlay;
+
+// Команды с пульта
+window.addEventListener('message',e=>{
+  const d=e.data||{};
+  if(d.type!=='cmd')return;
+  if(d.cmd==='seek'){ video.currentTime=+d.value; report(true); return; }
+  действие(d.cmd);
+});
+
+// Состояние видео
+video.addEventListener('play',()=>{ overlay.style.display='none'; bigPlay.style.display='none'; report(true); });
+video.addEventListener('pause',()=>{ if(idx>=0){ bigPlay.style.display='flex'; } report(true); });
+video.addEventListener('timeupdate',()=>report(false));
+video.addEventListener('loadedmetadata',()=>report(true));
+video.addEventListener('ended',()=>{ if(idx<СЕРИИ.length-1){ шаг(1); } else { report(true); } });
+video.addEventListener('error',()=>{
+  if(idx<0)return;
+  overlay.style.display='flex';
+  ovText.innerHTML='Не нашёл файл «'+СЕРИИ[idx].файл+'» 😿<br>Похоже, она еще не вышла.';
+  bigPlay.style.display='none';
+  showSpinner(false);
+  report(true);
+});
+
+report(true);
+</script>
+</body>
+</html>
